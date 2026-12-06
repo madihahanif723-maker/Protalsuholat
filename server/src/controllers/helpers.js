@@ -1,5 +1,5 @@
 import {Notification} from '../models/index.js';
-export async function notify(io,userId,title,message,booking){const item=await Notification.create({user:userId,type:'booking',title,message,booking});io?.to(`user:${userId}`).emit('notification:new',item);return item;}
+export async function notify(io,userId,title,message,booking,type='booking'){const item=await Notification.create({user:userId,type,title,message,booking});io?.to(`user:${userId}`).emit('notification:new',item);return item;}
 
 export function getAdminInviteError(inviteCode, configuredCode = process.env.ADMIN_INVITE_CODE) {
   if (typeof configuredCode !== 'string' || configuredCode.length === 0) {

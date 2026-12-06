@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { api, useAuth } from '../context/AuthContext';
+import CustomerDashboard from './CustomerDashboard';
 import {
   ArrowUpRight, BriefcaseBusiness, CalendarCheck, CalendarClock,
   Check, CircleDollarSign, ClipboardList, Clock3, RefreshCw, ShieldCheck,
@@ -63,6 +64,12 @@ function LoadingCards() {
 
 export default function Dashboard() {
   const { user } = useAuth();
+  return user.role === 'customer'
+    ? <CustomerDashboard user={user} />
+    : <RoleDashboard user={user} />;
+}
+
+function RoleDashboard({ user }) {
   const [data, setData] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);

@@ -35,13 +35,17 @@ Set a private `ADMIN_INVITE_CODE` and the single permitted `ADMIN_OWNER_EMAIL` i
 
 ## Core features
 - Customer/provider registration and login; bcrypt password hashing, signed JWT, role checks and record ownership checks.
+- Admin user directory with profile edits, customer/provider/admin role changes and reversible account deactivation; self-demotion and last-admin removal are blocked.
 - Service catalogue and category browsing.
 - Provider application and verification status; admin verify/reject queue and verified-provider badge on customer bookings.
 - Booking tracking number and validated status lifecycle with immutable status history.
 - Socket.IO authenticated private user rooms, persisted notifications and unread count.
 - Demo wallet payment with idempotency key, transaction attempt and a dedicated receipt page.
+- Customer job listings with verified-provider quotations, quote comparison and one-time offer acceptance.
+- Customer dashboard with booking, wallet, service and verified-provider data, plus recent booking activity.
+- Booking-scoped private messages, saved verified providers, editable customer reviews, booking complaints and subscription requests with admin review.
 - Admin overview with booking status/category/area breakdowns, search and filters.
-- Responsive React UI with customer/provider/admin workspaces and Urdu/English language toggle.
+- Responsive forest-green/gold interface with house wordmark, customer/provider/admin workspaces and Urdu/English language toggle.
 
 ## Demo workflow
 1. Create a provider account and submit provider application.
@@ -49,6 +53,15 @@ Set a private `ADMIN_INVITE_CODE` and the single permitted `ADMIN_OWNER_EMAIL` i
 3. Create/sign in as customer, choose a service and make a booking.
 4. Sign in as provider and move the assigned booking through Accepted, On the way, In Progress and Completed.
 5. Customer pays using the demo wallet and opens the receipt.
+
+### Customer job marketplace
+Customers can post a service request with a category, location, preferred date and PKR budget range. Verified providers can browse matching open requests and submit one quote per job. The customer can compare offers and accept one; accepting closes the listing and sends a notification to the provider. Quote acceptance is not a payment or a confirmed booking.
+
+### Customer dashboard
+The customer overview loads the signed-in customer’s bookings, wallet balance, services available in the selected city and verified available providers. Booking totals, paid spend, provider ratings and activity are derived from API responses; unavailable sections show an error/retry state instead of fabricated metrics. Service search and category/city filters link through to the service directory.
+
+### Customer support and account tools
+Messages are available only between the customer and assigned provider on a booking. Customers can save verified providers, edit or remove their own reviews, and open complaints tied to their bookings; admins can review complaint cases. Subscription requests are recorded for admin review, but this demo does not charge or process subscription payments. Admins can search users, edit their contact details and assign roles; deactivation blocks sign-in while preserving the user’s booking and payment history.
 
 Seed services are inserted automatically when the server starts with an empty services collection. Wallet balance is initialized for newly registered accounts with PKR 10,000 demo credit. This is simulated money, not a real payment service.
 
@@ -76,14 +89,17 @@ Set `IMAGEKIT_PRIVATE_KEY` in `server/.env` using the private key from your Imag
 ## API overview
 - `/api/auth`: register, login, current user, protected admin registration
 - `/api/services`: public list/details; admin create/update/delete
-- `/api/providers`: provider application/profile
+- `/api/providers`: public verified-provider directory and ratings; protected provider application/profile and availability
+- `/api/admin/users`: admin-only user search, profile/role updates, deactivation and reactivation
 - `/api/admin`: provider verification, dashboard analytics and searchable bookings with status/category/area filters
 - `/api/bookings`: create/list/details/status update and per-booking receipt page
+- `/api/messages`, `/api/favorites`, `/api/reviews`, `/api/complaints`, `/api/subscriptions`: booking messages, saved providers, review management, support cases and admin-reviewed subscription requests
+- `/api/jobs`: customer job listings, verified provider quotes, customer quote acceptance and listing cancellation. Listing fields: title, description, category, location, budget range and preferred date.
 - `/api/wallet`, `/api/payments`: wallet and simulated payment
 - `/api/notifications`: persisted notifications, unread count and read status
 
 ## Important limitations / before production
-This is a hackathon learning implementation, not a production payment or identity-verification system. Review upload privacy, rate limiting, CORS, logging, backup, email/SMS delivery, refund policy and legal requirements before public deployment. MongoDB transactions require a replica set (Atlas supports this). The payment code includes a transaction path; use a replica-set MongoDB for reliable atomic wallet/payment writes. The optional stretch goals (QR tracking, PDF/CSV export and availability calendar) are intentionally not included until mandatory features are tested.
+This is a hackathon learning implementation, not a production payment or identity-verification system. The broader V2 concepts of in-app chat/video, live maps, subscriptions, coupons/referrals, provider inventory/CRM and warranty workflows are not implemented. Review upload privacy, rate limiting, CORS, logging, backup, email/SMS delivery, refund policy and legal requirements before public deployment. MongoDB transactions require a replica set (Atlas supports this). The payment code includes a transaction path; use a replica-set MongoDB for reliable atomic wallet/payment writes. The optional stretch goals (QR tracking, PDF/CSV export and availability calendar) are intentionally not included until mandatory features are tested.
 
 ## AI assistance declaration
 This project was prepared with AI coding assistance. Review and understand the code, run the test checklist and customize it yourself before submission. The task guide says individual participation is required and prebuilt projects are disallowed; follow your organizer's rules and disclose assistance honestly.

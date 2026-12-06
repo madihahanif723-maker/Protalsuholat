@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, Download, MapPin, Printer, Receipt, RefreshCw, Search, Star } from 'lucide-react';
+import { CalendarDays, Download, MapPin, MessageCircle, Printer, Receipt, RefreshCw, Search, Star } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { api, useAuth } from '../context/AuthContext';
 
@@ -233,6 +233,9 @@ export default function Bookings() {
               )}
               {user.role === 'customer' && booking.status === 'Completed' && (
                 <button onClick={() => pay(booking)} className="btn btn-primary">Pay from wallet</button>
+              )}
+              {['customer', 'provider'].includes(user.role) && booking.provider && booking.status !== 'Cancelled' && (
+                <Link to={`/messages?booking=${booking._id}`} className="btn btn-light"><MessageCircle size={15} /> Message {user.role === 'customer' ? 'provider' : 'customer'}</Link>
               )}
               {(user.role === 'customer' || isAdmin) && booking.isPaid && (
                 <Link to={`/bookings/${booking._id}/receipt`} className="btn btn-light"><Receipt size={16} /> Receipt</Link>
