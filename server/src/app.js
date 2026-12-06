@@ -16,6 +16,10 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use(morgan('dev'));
   app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 60 }));
+  app.get('/', (req, res) => res.json({
+    message: 'Sahulat API is running',
+    health: '/api/health',
+  }));
   app.get('/api/health', (req, res) => res.json({ status: 'ok', app: 'Sahulat API' }));
   app.use('/api', router);
   app.use((req, res) => res.status(404).json({ message: 'Route not found' }));

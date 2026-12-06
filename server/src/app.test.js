@@ -16,6 +16,16 @@ async function requestApp(path) {
   }
 }
 
+test('root endpoint identifies the API and links to its health check', async () => {
+  assert.deepEqual(await requestApp('/'), {
+    status: 200,
+    body: {
+      message: 'Sahulat API is running',
+      health: '/api/health',
+    },
+  });
+});
+
 test('health endpoint responds with API status', async () => {
   assert.deepEqual(await requestApp('/api/health'), {
     status: 200,
