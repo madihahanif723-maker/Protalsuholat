@@ -1,3 +1,4 @@
+import 'express-async-errors';
 import express from 'express'; import mongoose from 'mongoose'; import bcrypt from 'bcryptjs'; import jwt from 'jsonwebtoken'; import multer from 'multer'; import {randomBytes} from 'node:crypto'; import {v2 as cloudinary} from 'cloudinary';
 import {User,ProviderProfile,Service,AvailabilitySlot,Booking,Payment,Wallet,Notification,Review} from '../models/index.js'; import {authenticate,requireRole} from '../middleware/auth.js'; import {notify} from '../controllers/helpers.js';
 const router=express.Router(); const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:5*1024*1024},fileFilter:(req,file,cb)=>cb(null,['image/jpeg','image/png','application/pdf'].includes(file.mimetype))});
@@ -96,7 +97,117 @@ router.patch('/admin/providers/:id/verify',authenticate,requireRole('admin'),asy
 router.post('/bookings',authenticate,requireRole('customer'),async(req,res)=>{try{const service=await Service.findOne({_id:req.body.service,isActive:true});if(!service)return res.status(400).json({message:'Service unavailable'});if(typeof req.body.address!=='string'||req.body.address.trim().length<5||req.body.address.trim().length>500)return res.status(400).json({message:'Enter a valid service address'});if(!mongoose.isValidObjectId(req.body.availabilitySlot))return res.status(400).json({message:'Choose an available appointment time'});const slot=await AvailabilitySlot.findById(req.body.availabilitySlot);if(!slot||slot.status!=='available'||slot.startAt<=new Date())return res.status(409).json({message:'That appointment is no longer available. Choose another time.'});const profile=await ProviderProfile.findOne({user:slot.provider,verificationStatus:'verified',available:true,serviceCategories:service.category});if(!profile)return res.status(409).json({message:'That provider is no longer available for this service'});const booking=new Booking({trackingNumber:`SH-${new Date().getFullYear()}-${randomBytes(8).toString('hex').toUpperCase()}`,customer:req.user._id,provider:slot.provider,service:service._id,availabilitySlot:slot._id,address:req.body.address.trim(),scheduledAt:slot.startAt,amount:service.basePrice,status:'Requested',statusHistory:[{status:'Requested',changedBy:req.user._id}]});const reserved=await AvailabilitySlot.findOneAndUpdate({_id:slot._id,status:'available'},{$set:{status:'booked',booking:booking._id}},{new:true});if(!reserved)return res.status(409).json({message:'That appointment was just booked. Choose another time.'});try{await booking.save();}catch(error){await AvailabilitySlot.updateOne({_id:slot._id,status:'booked',booking:booking._id},{$set:{status:'available'},$unset:{booking:1}});throw error;}let notificationWarning='';try{await notify(req.app.get('io'),slot.provider,'New service request',`A new ${service.title} booking is available`,booking._id);}catch(error){console.error('Booking notification failed:',error);notificationWarning='Booking created, but the provider notification could not be sent.';}res.status(201).json({...booking.toObject(),notificationWarning});}catch(error){if(error.code===11000)return res.status(409).json({message:'Booking could not be created because the tracking number is already in use'});console.error('Booking creation failed:',error);res.status(500).json({message:'Booking could not be created. Please try again.'});}});
 router.get('/bookings/my',authenticate,async(req,res)=>{let filter=req.user.role==='customer'?{customer:req.user._id}:{};if(req.user.role==='provider'){const profile=await ProviderProfile.findOne({user:req.user._id,verificationStatus:'verified'});const categories=profile?.serviceCategories||[];const matching=await Service.find({category:{$in:categories}}).select('_id');filter={$or:[{provider:req.user._id},{provider:null,status:'Requested',service:{$in:matching.map(x=>x._id)}}]};}const bookings=await Booking.find(filter).populate({path:'service',select:'title category serviceArea basePrice'}).populate({path:'customer',select:'name email'}).populate({path:'provider',select:'name email'}).sort({createdAt:-1});res.json(await addBookingMetadata(bookings));});
 router.get('/bookings/:id',authenticate,async(req,res)=>{const b=await Booking.findById(req.params.id).populate('service customer provider','title name email');if(!b)return res.status(404).json({message:'Booking not found'});if(req.user.role!=='admin'&&String(b.customer?._id||b.customer)!==String(req.user._id)&&String(b.provider?._id||b.provider)!==String(req.user._id))return res.status(403).json({message:'Not your booking'});res.json(b);});
-router.patch('/bookings/:id/status',authenticate,async(req,res)=>{const booking=await Booking.findById(req.params.id);if(!booking)return res.status(404).json({message:'Booking not found'});const next=req.body.status;const transitions={'Requested':['Accepted','Cancelled'],'Accepted':['On the way','Cancelled'],'On the way':['In Progress','Cancelled'],'In Progress':['Completed']};if(!transitions[booking.status]?.includes(next))return res.status(400).json({message:'Invalid status transition'});const filter={_id:booking._id,status:booking.status};const update={$set:{status:next},$push:{statusHistory:{status:next,changedBy:req.user._id,note:typeof req.body.note==='string'?req.body.note.slice(0,500):''}}};if(req.user.role==='provider'){if(booking.provider&&String(booking.provider)!==String(req.user._id))return res.status(403).json({message:'This booking is assigned to another provider'});if(!booking.provider&&next!=='Accepted')return res.status(403).json({message:'Only the assigned provider can change this booking'});if(next==='Accepted'){const profile=await ProviderProfile.findOne({user:req.user._id,verificationStatus:'verified'});const service=await Service.findById(booking.service);if(!profile||!service||!profile.serviceCategories.includes(service.category))return res.status(403).json({message:'You are not verified for this service category'});if(booking.availabilitySlot){const slot=await AvailabilitySlot.findOne({booking:booking._id,provider:req.user._id,status:'booked'});if(!slot)return res.status(409).json({message:'The reserved appointment slot is no longer available'});}else{const start=new Date(booking.scheduledAt.getTime()-60*60*1000);const end=new Date(booking.scheduledAt.getTime()+60*60*1000);const conflict=await Booking.exists({_id:{$ne:booking._id},provider:req.user._id,status:{$in:['Requested','Accepted','On the way','In Progress']},scheduledAt:{$gt:start,$lt:end}});if(conflict)return res.status(409).json({message:'This time conflicts with another active booking'});}filter.provider=booking.provider||null;if(next==='Accepted')update.$set.provider=req.user._id;}else if(req.user.role==='admin'){if(!['Requested','Accepted','On the way','In Progress'].includes(booking.status))return res.status(400).json({message:'Invalid status transition'});}else if(req.user.role==='customer'){if(String(booking.customer)!==String(req.user._id)||next!=='Cancelled'||!['Requested','Accepted'].includes(booking.status))return res.status(403).json({message:'You cannot make this status change'});filter.customer=req.user._id;}else return res.status(403).json({message:'Access denied'});const updated=await Booking.findOneAndUpdate(filter,update,{new:true});if(!updated)return res.status(409).json({message:'The booking changed. Refresh and try again.'});if(next==='Cancelled'&&updated.availabilitySlot)await AvailabilitySlot.updateOne({booking:updated._id,status:'booked',startAt:{$gt:new Date()}},{$set:{status:'available'},$unset:{booking:1}});const target=req.user.role==='customer'?updated.provider:updated.customer;if(target){try{await notify(req.app.get('io'),target,'Booking updated',`Booking ${updated.trackingNumber} is now ${next}`,updated._id);}catch(error){console.error('Booking notification failed:',error);}}res.json(updated);});
+router.patch('/bookings/:id/status', authenticate, async (req, res) => {
+  const booking = await Booking.findById(req.params.id);
+  if (!booking) return res.status(404).json({ message: 'Booking not found' });
+
+  const next = req.body.status;
+  const transitions = {
+    Requested: ['Accepted', 'Cancelled'],
+    Accepted: ['On the way', 'Cancelled'],
+    'On the way': ['In Progress', 'Cancelled'],
+    'In Progress': ['Completed'],
+  };
+  if (!transitions[booking.status]?.includes(next)) {
+    return res.status(400).json({ message: 'Invalid status transition' });
+  }
+
+  const filter = { _id: booking._id, status: booking.status };
+  const update = {
+    $set: { status: next },
+    $push: {
+      statusHistory: {
+        status: next,
+        changedBy: req.user._id,
+        note: typeof req.body.note === 'string' ? req.body.note.slice(0, 500) : '',
+      },
+    },
+  };
+
+  if (req.user.role === 'provider') {
+    if (booking.provider && String(booking.provider) !== String(req.user._id)) {
+      return res.status(403).json({ message: 'This booking is assigned to another provider' });
+    }
+    if (!booking.provider && next !== 'Accepted') {
+      return res.status(403).json({ message: 'Only the assigned provider can change this booking' });
+    }
+    if (next === 'Accepted') {
+      const profile = await ProviderProfile.findOne({
+        user: req.user._id,
+        verificationStatus: 'verified',
+      });
+      const service = await Service.findById(booking.service);
+      if (!profile || !service || !profile.serviceCategories.includes(service.category)) {
+        return res.status(403).json({ message: 'You are not verified for this service category' });
+      }
+
+      if (booking.availabilitySlot) {
+        const slot = await AvailabilitySlot.findOne({
+          booking: booking._id,
+          provider: req.user._id,
+          status: 'booked',
+        });
+        if (!slot) {
+          return res.status(409).json({ message: 'The reserved appointment slot is no longer available' });
+        }
+      } else {
+        const start = new Date(booking.scheduledAt.getTime() - 60 * 60 * 1000);
+        const end = new Date(booking.scheduledAt.getTime() + 60 * 60 * 1000);
+        const conflict = await Booking.exists({
+          _id: { $ne: booking._id },
+          provider: req.user._id,
+          status: { $in: ['Requested', 'Accepted', 'On the way', 'In Progress'] },
+          scheduledAt: { $gt: start, $lt: end },
+        });
+        if (conflict) {
+          return res.status(409).json({ message: 'This time conflicts with another active booking' });
+        }
+      }
+    }
+    filter.provider = booking.provider || null;
+    if (next === 'Accepted') update.$set.provider = req.user._id;
+  } else if (req.user.role === 'admin') {
+    if (!['Requested', 'Accepted', 'On the way', 'In Progress'].includes(booking.status)) {
+      return res.status(400).json({ message: 'Invalid status transition' });
+    }
+  } else if (req.user.role === 'customer') {
+    if (
+      String(booking.customer) !== String(req.user._id)
+      || next !== 'Cancelled'
+      || !['Requested', 'Accepted'].includes(booking.status)
+    ) {
+      return res.status(403).json({ message: 'You cannot make this status change' });
+    }
+    filter.customer = req.user._id;
+  } else {
+    return res.status(403).json({ message: 'Access denied' });
+  }
+
+  const updated = await Booking.findOneAndUpdate(filter, update, { new: true });
+  if (!updated) return res.status(409).json({ message: 'The booking changed. Refresh and try again.' });
+  if (next === 'Cancelled' && updated.availabilitySlot) {
+    await AvailabilitySlot.updateOne(
+      { booking: updated._id, status: 'booked', startAt: { $gt: new Date() } },
+      { $set: { status: 'available' }, $unset: { booking: 1 } },
+    );
+  }
+
+  const target = req.user.role === 'customer' ? updated.provider : updated.customer;
+  if (target) {
+    try {
+      await notify(
+        req.app.get('io'),
+        target,
+        'Booking updated',
+        `Booking ${updated.trackingNumber} is now ${next}`,
+        updated._id,
+      );
+    } catch (error) {
+      console.error('Booking notification failed:', error);
+    }
+  }
+  res.json(updated);
+});
 router.get('/wallet',authenticate,async(req,res)=>res.json(await Wallet.findOne({user:req.user._id})));
 router.post('/payments/wallet',authenticate,requireRole('customer'),async(req,res)=>{const {bookingId,idempotencyKey}=req.body;if(!idempotencyKey)return res.status(400).json({message:'Idempotency key required'});const old=await Payment.findOne({idempotencyKey});if(old)return res.json({payment:old,replayed:true});const booking=await Booking.findById(bookingId);if(!booking||String(booking.customer)!==String(req.user._id))return res.status(404).json({message:'Booking not found'});if(booking.status!=='Completed')return res.status(400).json({message:'Only completed bookings can be paid'});if(await Payment.findOne({booking:booking._id,status:'success'}))return res.status(409).json({message:'Booking already paid'});const session=await mongoose.startSession();let payment;try{await session.withTransaction(async()=>{const existing=await Payment.findOne({idempotencyKey}).session(session);if(existing){payment=existing;return;}const wallet=await Wallet.findOne({user:req.user._id}).session(session);if(!wallet||wallet.balance<booking.amount)throw new Error('Insufficient wallet balance');wallet.balance-=booking.amount;await wallet.save({session});[payment]=await Payment.create([{booking:booking._id,customer:req.user._id,amount:booking.amount,idempotencyKey,receiptNumber:`SHR-${Date.now()}`,status:'success'}],{session});});const wallet=await Wallet.findOne({user:req.user._id});res.status(payment?201:200).json({payment,wallet});}catch(e){return res.status(e.message==='Insufficient wallet balance'?400:409).json({message:e.code===11000?'Payment request already processed':e.message});}finally{await session.endSession();}});
 router.get('/bookings/:id/receipt',authenticate,async(req,res)=>{const p=await Payment.findOne({booking:req.params.id}).populate({path:'booking',populate:[{path:'service',select:'title category serviceArea'},{path:'customer',select:'name email'},{path:'provider',select:'name email'}]});if(!p)return res.status(404).json({message:'Receipt not found'});if(req.user.role!=='admin'&&String(p.customer)!==String(req.user._id))return res.status(403).json({message:'Access denied'});res.json(p);});

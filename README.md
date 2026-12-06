@@ -16,6 +16,18 @@ A MERN + Socket.IO services marketplace starter implementing the core Sahulat wo
 6. Start MongoDB.
 7. Run `npm run dev` from the root. Client: http://localhost:5173, API: http://localhost:5000.
 
+## Deploy the backend to Vercel
+Deploy `server` as a separate Vercel project and set its **Root Directory** to `server`. Vercel uses `server/vercel.json` and the serverless function in `server/api/[...path].js`; the existing frontend project can remain unchanged.
+
+Add these environment variables to the backend Vercel project for **Production** (and Preview if needed):
+- `MONGODB_URI`: your MongoDB Atlas connection string; allow Vercel's network access in Atlas.
+- `JWT_SECRET`: a long, private random value.
+- `CLIENT_URL`: `https://protalsuholat.vercel.app` (comma-separated if multiple frontend origins).
+- `ADMIN_INVITE_CODE`: a private code, if admin registration is used.
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: optional, required only for uploads.
+
+The frontend's production API fallback points to `https://protalsuholat-l7nc.vercel.app/api`. You can also set `VITE_API_URL` to that value in the frontend Vercel project, then redeploy the frontend. Check `https://protalsuholat-l7nc.vercel.app/api/health` for the API health response. Vercel Functions do not support persistent Socket.IO connections, so live push notifications require a separate Socket.IO host; regular API notifications remain available.
+
 ## Create an admin
 Register a normal customer/provider first. For an admin, send `POST /api/auth/admin-register` with `{name,email,phone,password,inviteCode}`. The invite code must match `ADMIN_INVITE_CODE` in server `.env`. Public registration cannot assign the admin role.
 

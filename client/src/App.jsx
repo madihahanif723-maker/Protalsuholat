@@ -23,9 +23,11 @@ function Realtime() {
 
   useEffect(() => {
     const token = localStorage.getItem('sahulatToken');
-    if (!user || !token) return undefined;
+    const socketUrl = import.meta.env.VITE_SOCKET_URL
+      || (import.meta.env.DEV ? 'http://localhost:5000' : null);
+    if (!user || !token || !socketUrl) return undefined;
 
-    const socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000', { auth: { token } });
+    const socket = io(socketUrl, { auth: { token } });
     socket.on('notification:new', (notification) => {
       Swal.fire({
         toast: true,
