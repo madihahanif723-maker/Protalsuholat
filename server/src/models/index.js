@@ -8,7 +8,7 @@ const userSchema = new Schema({
   passwordHash: { type: String, required: true },
   role: { type: String, enum: ['customer', 'provider', 'admin'], default: 'customer' },
   avatarUrl: { type: String, default: '' },
-  avatarPublicId: { type: String, default: '' },
+  avatarFileId: { type: String, default: '' },
   tokenVersion: { type: Number, default: 0 },
   isActive: { type: Boolean, default: true },
 }, { timestamps: true });
@@ -19,7 +19,7 @@ const providerProfileSchema = new Schema({
   serviceCategories: [{ type: String }],
   serviceAreas: [{ type: String }],
   verificationStatus: { type: String, enum: ['pending', 'verified', 'rejected'], default: 'pending' },
-  documents: [{ url: String, publicId: String, originalName: String }],
+  documents: [{ url: String, fileId: String, originalName: String }],
   rejectionReason: { type: String, default: '' },
   verifiedAt: Date,
   available: { type: Boolean, default: true },

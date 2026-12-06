@@ -44,6 +44,18 @@ export function AuthProvider({ children }) {
     return persistUser(response.data.user);
   };
 
+  const registerAdmin = async (data) => {
+    const response = await api.post('/auth/admin-register', data);
+    localStorage.setItem('sahulatToken', response.data.token);
+    return persistUser(response.data.user);
+  };
+
+  const claimAdmin = async (data) => {
+    const response = await api.post('/auth/admin-claim', data);
+    localStorage.setItem('sahulatToken', response.data.token);
+    return persistUser(response.data.user);
+  };
+
   const updateProfile = async (data) => {
     const response = await api.patch('/profile', data);
     return persistUser(response.data.user);
@@ -63,7 +75,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={{
-      user, login, register, updateProfile, changePassword, logout, loading, setLoading,
+      user, login, register, registerAdmin, claimAdmin, updateProfile, changePassword, logout, loading, setLoading,
     }}>
       {children}
     </AuthContext.Provider>

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getAdminInviteError, getAdminOwnerError } from '../controllers/helpers.js';
 import { requireRole } from './auth.js';
 
 function runGuard(user, roles) {
@@ -48,4 +49,17 @@ test('unauthenticated requests cannot pass a role guard', () => {
   const result = runGuard(undefined, ['customer']);
   assert.equal(result.nextCalled, false);
   assert.equal(result.statusCode, 403);
+});
+
+test('admin registration requires a configured invite code', () => {
+  assert.equal(getAdminInviteError('provided-code', '').status, 503);
+  assert.equal(getAdminInviteError(undefined, 'configured-code').status, 403);
+  assert.equal(getAdminInviteError('wrong-code', 'configured-code').status, 403);
+  assert.equal(getAdminInviteError('configured-code', 'configured-code'), null);
+});
+
+test('only the configured owner email can claim admin access', () => {
+  assert.equal(getAdminOwnerError('owner@example.com', '').status, 503);
+  assert.equal(getAdminOwnerError('other@example.com', 'owner@example.com').status, 403);
+  assert.equal(getAdminOwnerError('Owner@Example.com', 'owner@example.com'), null);
 });

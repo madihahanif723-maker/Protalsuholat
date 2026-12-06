@@ -3,13 +3,11 @@ import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
+import { getAllowedOrigins } from './config/cors.js';
 import router from './routes/api.js';
 
 export function createApp() {
-  const allowedOrigins = (process.env.CLIENT_URL || '')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+  const allowedOrigins = getAllowedOrigins();
   const app = express();
 
   app.set('trust proxy', 1);

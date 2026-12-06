@@ -1,5 +1,11 @@
-**/node_modules/
+ **/node_modules/
 **/.env*
 !**/.env.example
-client/dist/
-*.log
+ client/dist/
+ *.log
+
+ Local environment files contain credentials.
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example

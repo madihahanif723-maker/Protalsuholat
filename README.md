@@ -5,7 +5,7 @@ A MERN + Socket.IO services marketplace starter implementing the core Sahulat wo
 ## Requirements
 - Node.js 18+
 - MongoDB local instance or MongoDB Atlas
-- Cloudinary account for provider document uploads (optional in local demo; configure to enable uploads)
+- ImageKit account and private API key for profile photos and provider document uploads (optional in local demo; configure to enable uploads)
 
 ## Setup
 1. Extract the ZIP and open the `sahulat` folder in VS Code.
@@ -16,6 +16,8 @@ A MERN + Socket.IO services marketplace starter implementing the core Sahulat wo
 6. Start MongoDB.
 7. Run `npm run dev` from the root. Client: http://localhost:5173, API: http://localhost:5000.
 
+The local API allows the Vite origins `http://localhost:5173` and `http://127.0.0.1:5173`. Set `CLIENT_URL` to the deployed frontend origin(s) in production.
+
 ## Deploy the backend to Vercel
 Deploy `server` as a separate Vercel project and set its **Root Directory** to `server`. Vercel uses `server/vercel.json` and the serverless function in `server/api/[...path].js`; the existing frontend project can remain unchanged.
 
@@ -24,12 +26,12 @@ Add these environment variables to the backend Vercel project for **Production**
 - `JWT_SECRET`: a long, private random value.
 - `CLIENT_URL`: `https://protalsuholat.vercel.app` (comma-separated if multiple frontend origins).
 - `ADMIN_INVITE_CODE`: a private code, if admin registration is used.
-- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: optional, required only for uploads.
+- `IMAGEKIT_PRIVATE_KEY`: optional, required only for profile photo and provider document uploads. Keep the private key in the backend environment; never put it in the frontend.
 
 The frontend's production API fallback points to `https://protalsuholat-l7nc.vercel.app/api`. You can also set `VITE_API_URL` to that value in the frontend Vercel project, then redeploy the frontend. Check `https://protalsuholat-l7nc.vercel.app/api/health` for the API health response. Vercel Functions do not support persistent Socket.IO connections, so live push notifications require a separate Socket.IO host; regular API notifications remain available.
 
 ## Create an admin
-Register a normal customer/provider first. For an admin, send `POST /api/auth/admin-register` with `{name,email,phone,password,inviteCode}`. The invite code must match `ADMIN_INVITE_CODE` in server `.env`. Public registration cannot assign the admin role.
+Set a private `ADMIN_INVITE_CODE` and the single permitted `ADMIN_OWNER_EMAIL` in `server/.env`. Sign in as that owner and open `/admin/register` to claim admin access; the invite code and current password are required, and claiming admin changes the password and demotes all other admin accounts to customers. Choose a new password with at least 12 characters. The same page can create the owner account if it does not exist yet. Normal registration only creates customer/provider accounts. Admins get the dashboard overview, provider review, all bookings and service management.
 
 ## Core features
 - Customer/provider registration and login; bcrypt password hashing, signed JWT, role checks and record ownership checks.
@@ -66,10 +68,10 @@ Demo accounts share password `DemoPass123!`:
 - Admin: `demo.admin@sahulat.local`
 
 The seed command is idempotent, creates sample bookings at different workflow stages, and refuses non-local MongoDB hosts or database names other than `sahulat_demo`. It does not modify existing demo accounts or bookings.
-The sign-in page offers Customer, Provider and Admin quick-fill buttons in Vite development mode only; they fill the demo credentials but do not bypass authentication.
+The sign-in page offers quick-fill buttons in Vite development mode only. Customer and Provider use demo credentials; Admin credentials are read from the untracked `client/.env.development.local` file (`VITE_DEMO_ADMIN_EMAIL` and `VITE_DEMO_ADMIN_PASSWORD`). These credentials are exposed to the local browser for quick-fill; never use this for production accounts or deploy the values.
 
 ## Environment variables
-See `server/.env.example` and `client/.env.example`. Never commit real secrets. Cloudinary documents should be restricted and treated as private personal data; this demo stores Cloudinary references and should be configured with private delivery in a production deployment.
+Set `IMAGEKIT_PRIVATE_KEY` in `server/.env` using the private key from your ImageKit dashboard. Never expose or commit this key. Provider documents are uploaded as private ImageKit files.
 
 ## API overview
 - `/api/auth`: register, login, current user, protected admin registration

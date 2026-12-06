@@ -1,6 +1,7 @@
 import 'express-async-errors';
-import express from 'express'; import mongoose from 'mongoose'; import bcrypt from 'bcryptjs'; import jwt from 'jsonwebtoken'; import multer from 'multer'; import {randomBytes} from 'node:crypto'; import {v2 as cloudinary} from 'cloudinary';
-import {User,ProviderProfile,Service,AvailabilitySlot,Booking,Payment,Wallet,Notification,Review} from '../models/index.js'; import {authenticate,requireRole} from '../middleware/auth.js'; import {notify} from '../controllers/helpers.js';
+import express from 'express'; import mongoose from 'mongoose'; import bcrypt from 'bcryptjs'; import jwt from 'jsonwebtoken'; import multer from 'multer'; import {randomBytes} from 'node:crypto'; import {toFile} from '@imagekit/nodejs';
+import {User,ProviderProfile,Service,AvailabilitySlot,Booking,Payment,Wallet,Notification,Review} from '../models/index.js'; import {authenticate,requireRole} from '../middleware/auth.js'; import {getAdminInviteError,getAdminOwnerError,notify} from '../controllers/helpers.js';
+import {createImageKitClient} from '../config/imagekit.js';
 const router=express.Router(); const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:5*1024*1024},fileFilter:(req,file,cb)=>cb(null,['image/jpeg','image/png','application/pdf'].includes(file.mimetype))});
 const avatarUpload=multer({storage:multer.memoryStorage(),limits:{fileSize:2*1024*1024},fileFilter:(req,file,cb)=>['image/jpeg','image/png','image/webp'].includes(file.mimetype)?cb(null,true):cb(new Error('Profile picture must be JPG, PNG, or WebP'))});
 const safeUser=u=>({id:u._id,name:u.name,email:u.email,phone:u.phone,role:u.role,avatarUrl:u.avatarUrl||''});
@@ -19,7 +20,40 @@ async function addBookingMetadata(bookings){
  return bookings.map(booking=>({...booking.toObject(),providerIsVerified:Boolean(booking.provider&&verifiedIds.has(String(booking.provider._id))),providerRating:booking.provider?ratingByProvider.get(String(booking.provider._id))||{average:0,count:0}:null,review:reviewByBooking.get(String(booking._id))||null,isPaid:paidBookingIds.has(String(booking._id))}));
 }
 router.post('/auth/register',async(req,res)=>{try{const {name,email,phone,password,role='customer'}=req.body;if(!name||!email||!phone||!password)return res.status(400).json({message:'All fields are required'});if(!['customer','provider'].includes(role))return res.status(400).json({message:'Invalid role'});if(password.length<6)return res.status(400).json({message:'Password must be at least 6 characters'});const user=await User.create({name,email,phone,passwordHash:await bcrypt.hash(password,10),role});await Wallet.create({user:user._id,balance:10000});if(role==='provider')await ProviderProfile.create({user:user._id});res.status(201).json({token:issueToken(user),user:safeUser(user)});}catch(e){res.status(400).json({message:e.code===11000?'Email already registered':e.message});}});
-router.post('/auth/admin-register',async(req,res)=>{try{const {name,email,phone,password,inviteCode}=req.body;if(inviteCode!==process.env.ADMIN_INVITE_CODE)return res.status(403).json({message:'Invalid admin invite code'});const user=await User.create({name,email,phone,passwordHash:await bcrypt.hash(password,10),role:'admin'});res.status(201).json({token:issueToken(user),user:safeUser(user)});}catch(e){res.status(400).json({message:e.code===11000?'Email already registered':e.message});}});
+router.post('/auth/admin-register', async (req, res) => {
+  try {
+    const { name, email, phone, password, inviteCode } = req.body;
+    const inviteError = getAdminInviteError(inviteCode);
+    if (inviteError) return res.status(inviteError.status).json({ message: inviteError.message });
+    const ownerError = getAdminOwnerError(email);
+    if (ownerError) return res.status(ownerError.status).json({ message: ownerError.message });
+    if (typeof name !== 'string' || !name.trim() || typeof email !== 'string' || !email.trim()
+      || typeof phone !== 'string' || !phone.trim() || typeof password !== 'string') {
+      return res.status(400).json({ message: 'All fields are required' });
+    }
+    if (password.length < 12 || password.length > 128) {
+      return res.status(400).json({ message: 'Admin passwords must be between 12 and 128 characters' });
+    }
+
+    const user = await User.create({
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      phone: phone.trim(),
+      passwordHash: await bcrypt.hash(password, 12),
+      role: 'admin',
+    });
+    await User.updateMany(
+      { _id: { $ne: user._id }, role: 'admin' },
+      { $set: { role: 'customer' }, $inc: { tokenVersion: 1 } },
+    );
+    return res.status(201).json({ token: issueToken(user), user: safeUser(user) });
+  } catch (error) {
+    if (error.code === 11000) return res.status(400).json({ message: 'Email already registered' });
+    console.error('Admin registration failed:', error);
+    return res.status(500).json({ message: 'Admin account could not be created. Please try again.' });
+  }
+});
+router.post('/auth/admin-claim',authenticate,async(req,res)=>{try{const inviteError=getAdminInviteError(req.body?.inviteCode);if(inviteError)return res.status(inviteError.status).json({message:inviteError.message});const ownerError=getAdminOwnerError(req.user.email);if(ownerError)return res.status(ownerError.status).json({message:ownerError.message});const {currentPassword,newPassword}=req.body||{};if(typeof currentPassword!=='string'||typeof newPassword!=='string')return res.status(400).json({message:'Current and new passwords are required'});if(newPassword.length<12||newPassword.length>128)return res.status(400).json({message:'Choose a new password with at least 12 characters'});if(currentPassword===newPassword)return res.status(400).json({message:'Choose a new password different from your current password'});const user=await User.findById(req.user._id);if(!user)return res.status(404).json({message:'User not found'});if(!await bcrypt.compare(currentPassword,user.passwordHash))return res.status(401).json({message:'Current password is incorrect'});user.role='admin';user.passwordHash=await bcrypt.hash(newPassword,12);user.tokenVersion=(user.tokenVersion||0)+1;await user.save();await User.updateMany({_id:{$ne:user._id},role:'admin'},{$set:{role:'customer'},$inc:{tokenVersion:1}});res.json({token:issueToken(user),user:safeUser(user)});}catch(error){console.error('Admin claim failed:',error);res.status(500).json({message:'Could not finish sole-admin setup. Please try again.'});}});
 router.post('/auth/login',async(req,res)=>{const user=await User.findOne({email:req.body.email});if(!user||!user.isActive||!await bcrypt.compare(req.body.password||'',user.passwordHash))return res.status(401).json({message:'Incorrect email or password'});res.json({token:issueToken(user),user:safeUser(user)});});
 router.get('/profile',authenticate,(req,res)=>res.json({user:safeUser(req.user)}));
 router.patch('/profile', authenticate, receiveAvatar, async (req, res) => {
@@ -36,29 +70,23 @@ router.patch('/profile', authenticate, receiveAvatar, async (req, res) => {
     if (!user) return res.status(404).json({ message: 'User not found' });
     let avatar;
     if (req.file) {
-      const config = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'];
-      if (config.some((key) => !process.env[key])) {
-        return res.status(503).json({ message: 'Profile picture uploads require Cloudinary configuration' });
+      const imageKit = createImageKitClient();
+      if (!imageKit) {
+        return res.status(503).json({ message: 'Profile picture uploads require IMAGEKIT_PRIVATE_KEY configuration' });
       }
-      cloudinary.config({
-        cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-        api_key: process.env.CLOUDINARY_API_KEY,
-        api_secret: process.env.CLOUDINARY_API_SECRET,
-      });
       try {
-        avatar = await new Promise((resolve, reject) => {
-          const stream = cloudinary.uploader.upload_stream({
-            resource_type: 'image',
-            folder: 'sahulat/profile-images',
-            public_id: `user-${user._id}`,
-            overwrite: true,
-            transformation: { width: 512, height: 512, crop: 'limit', quality: 'auto', fetch_format: 'auto' },
-          }, (error, result) => error ? reject(error) : resolve(result));
-          stream.end(req.file.buffer);
+        const fileName = `user-${user._id}`;
+        avatar = await imageKit.files.upload({
+          file: await toFile(req.file.buffer, fileName, { type: req.file.mimetype }),
+          fileName,
+          folder: 'sahulat/profile-images',
+          useUniqueFileName: false,
+          overwriteFile: true,
         });
+        if (!avatar.url || !avatar.fileId) throw new Error('ImageKit returned incomplete profile image details');
       } catch (error) {
         console.error('Profile picture upload failed:', error);
-        return res.status(502).json({ message: 'Cloudinary could not store the picture. Check its configuration and try again.' });
+        return res.status(502).json({ message: 'ImageKit could not store the picture. Check IMAGEKIT_PRIVATE_KEY and try again.' });
       }
     }
 
@@ -66,8 +94,8 @@ router.patch('/profile', authenticate, receiveAvatar, async (req, res) => {
     user.email = email;
     user.phone = phone;
     if (avatar) {
-      user.avatarUrl = avatar.secure_url;
-      user.avatarPublicId = avatar.public_id;
+      user.avatarUrl = avatar.url;
+      user.avatarFileId = avatar.fileId;
     }
     await user.save();
     res.json({ user: safeUser(user) });
@@ -87,7 +115,37 @@ router.get('/providers/:id/ratings',async(req,res)=>{if(!mongoose.isValidObjectI
 router.post('/admin/services',authenticate,requireRole('admin'),async(req,res)=>{try{res.status(201).json(await Service.create(req.body));}catch(e){res.status(400).json({message:e.message});}});
 router.patch('/admin/services/:id',authenticate,requireRole('admin'),async(req,res)=>{const item=await Service.findByIdAndUpdate(req.params.id,req.body,{new:true,runValidators:true});res.json(item);});
 router.delete('/admin/services/:id',authenticate,requireRole('admin'),async(req,res)=>{await Service.findByIdAndUpdate(req.params.id,{isActive:false});res.json({message:'Service deactivated'});});
-router.post('/providers/apply',authenticate,requireRole('provider'),upload.array('documents',5),async(req,res)=>{try{let docs=[];if(req.files?.length){if(!process.env.CLOUDINARY_CLOUD_NAME)return res.status(400).json({message:'Configure Cloudinary to upload documents'});cloudinary.config({cloud_name:process.env.CLOUDINARY_CLOUD_NAME,api_key:process.env.CLOUDINARY_API_KEY,api_secret:process.env.CLOUDINARY_API_SECRET});for(const file of req.files){const result=await new Promise((resolve,reject)=>{const stream=cloudinary.uploader.upload_stream({resource_type:'auto',folder:'sahulat/provider-documents',type:'private'},(err,out)=>err?reject(err):resolve(out));stream.end(file.buffer);});docs.push({url:result.secure_url,publicId:result.public_id,originalName:file.originalname});}}const profile=await ProviderProfile.findOneAndUpdate({user:req.user._id},{bio:req.body.bio,serviceCategories:(req.body.serviceCategories||'').split(',').map(x=>x.trim()).filter(Boolean),documents:docs.length?docs:undefined,verificationStatus:'pending',rejectionReason:''},{new:true,upsert:true});res.json(profile);}catch(e){res.status(400).json({message:e.message});}});
+router.post('/providers/apply',authenticate,requireRole('provider'),upload.array('documents',5),async(req,res)=>{
+ const docs=[];
+ if(req.files?.length){
+  const imageKit=createImageKitClient();
+  if(!imageKit)return res.status(503).json({message:'Provider document uploads require IMAGEKIT_PRIVATE_KEY configuration'});
+  try{
+   for(const [index,file] of req.files.entries()){
+    const safeName=file.originalname.replace(/[^a-zA-Z0-9._-]/g,'_');
+    const fileName=`provider-${req.user._id}-${Date.now()}-${index}-${safeName}`;
+    const result=await imageKit.files.upload({
+     file:await toFile(file.buffer,fileName,{type:file.mimetype}),
+     fileName,
+     folder:'sahulat/provider-documents',
+     isPrivateFile:true,
+    });
+    if(!result.url||!result.fileId)throw new Error('ImageKit returned incomplete provider document details');
+    docs.push({url:result.url,fileId:result.fileId,originalName:file.originalname});
+   }
+  }catch(error){
+   console.error('Provider document upload failed:',error);
+   return res.status(502).json({message:'ImageKit could not store the provider documents. Check IMAGEKIT_PRIVATE_KEY and try again.'});
+  }
+ }
+ try{
+  const profile=await ProviderProfile.findOneAndUpdate({user:req.user._id},{bio:req.body.bio,serviceCategories:(req.body.serviceCategories||'').split(',').map(x=>x.trim()).filter(Boolean),documents:docs.length?docs:undefined,verificationStatus:'pending',rejectionReason:''},{new:true,upsert:true});
+  res.json(profile);
+ }catch(error){
+  console.error('Provider application update failed:',error);
+  res.status(500).json({message:'Provider application could not be saved. Please try again.'});
+ }
+});
 router.get('/providers/me',authenticate,requireRole('provider'),async(req,res)=>res.json(await ProviderProfile.findOne({user:req.user._id})));
 router.get('/providers/availability',authenticate,requireRole('provider'),async(req,res)=>res.json(await AvailabilitySlot.find({provider:req.user._id,startAt:{$gte:new Date()}}).populate('booking','trackingNumber status').sort({startAt:1})));
 router.post('/providers/availability',authenticate,requireRole('provider'),async(req,res)=>{const startAt=new Date(req.body.startAt);const now=new Date();if(Number.isNaN(startAt.getTime())||startAt<=now||startAt.getUTCMinutes()!==0||startAt.getUTCSeconds()!==0||startAt.getUTCMilliseconds()!==0)return res.status(400).json({message:'Choose a future, full-hour start time'});const profile=await ProviderProfile.findOne({user:req.user._id});if(!profile)return res.status(404).json({message:'Provider profile not found'});const endAt=new Date(startAt.getTime()+60*60*1000);if(await Booking.exists({provider:req.user._id,status:{$in:['Requested','Accepted','On the way','In Progress']},scheduledAt:{$gte:startAt,$lt:endAt}}))return res.status(409).json({message:'An active booking already overlaps this hour'});try{const slot=await AvailabilitySlot.create({provider:req.user._id,startAt,endAt});res.status(201).json(slot);}catch(error){if(error.code===11000)return res.status(409).json({message:'You already have an availability slot at this time'});console.error('Availability slot creation failed:',error);res.status(500).json({message:'Availability could not be saved'});}});

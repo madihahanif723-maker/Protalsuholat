@@ -54,6 +54,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Auth mode="login" />} />
         <Route path="/register" element={<Auth mode="register" />} />
+        <Route path="/admin/register" element={<Auth mode="admin-register" />} />
         <Route path="/services" element={<Services />} />
         <Route path="/dashboard" element={<Protected><Dashboard /></Protected>} />
         <Route path="/profile" element={<Protected><Profile /></Protected>} />
