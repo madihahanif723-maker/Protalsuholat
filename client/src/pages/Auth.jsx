@@ -5,8 +5,8 @@ import Swal from 'sweetalert2';
 import { useAuth } from '../context/AuthContext';
 
 const demoAccounts = [
-  { role: 'Customer', email: 'demo.customer@sahulat.local', password: 'DemoPass123!' },
-  { role: 'Provider', email: 'demo.provider@sahulat.local', password: 'DemoPass123!' },
+  { role: 'Customer', email: 'ayesha@gmail.com', password: 'Pa$$w0rd!' },
+  { role: 'Provider', email: 'madihahanif723@gmail.com', password: 'Pa$$w0rd!' },
   {
     role: 'Admin',
     email: import.meta.env.VITE_DEMO_ADMIN_EMAIL || '',
@@ -58,13 +58,19 @@ export default function Auth({ mode }) {
       else await register(form);
       nav('/dashboard');
     } catch (error) {
-      Swal.fire('Unable to continue', error.response?.data?.message || 'Please check your details and try again.', 'error');
+      const message = error.response?.data?.message
+        || (error.response?.status === 404
+          ? 'The login service is unavailable. Please ask the site administrator to redeploy the backend.'
+          : error.response
+            ? 'Please check your login details and try again.'
+            : 'Could not reach the server. Check your connection and try again.');
+      Swal.fire('Unable to continue', message, 'error');
     } finally {
       setBusy(false);
     }
   };
 
-  const showDemoAccounts = mode === 'login' && import.meta.env.DEV;
+  const showDemoAccounts = mode === 'login' && demoAccounts.length > 0;
 
   return (
     <div className="container py-14">
@@ -84,7 +90,7 @@ export default function Auth({ mode }) {
         {showDemoAccounts && (
           <section className="mt-6" aria-label="Demo account shortcuts">
             <p className="text-sm font-semibold mb-2">Quick-fill a demo account</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {demoAccounts.map((account) => (
                 <button
                   key={account.role}
@@ -96,7 +102,7 @@ export default function Auth({ mode }) {
                 </button>
               ))}
             </div>
-            <p className="text-xs muted mt-2">Select a role, then sign in with the filled demo credentials.</p>
+            <p className="text-xs muted mt-2">Select a role, then sign in with its public demo account.</p>
           </section>
         )}
 

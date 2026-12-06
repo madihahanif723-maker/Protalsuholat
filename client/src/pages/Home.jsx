@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 const categories = [
-  { name: 'Home Cleaning', description: 'A little more calm in every corner.', Icon: HomeIcon, tone: 'lavender' },
+  { name: 'Home Cleaning', description: 'A little more calm in every corner.', Icon: HomeIcon, tone: 'forest' },
   { name: 'Home Repair', description: 'Plumbing, electrical and everyday fixes.', Icon: Wrench, tone: 'peach' },
   { name: 'Health', description: 'Thoughtful care, right at home.', Icon: HeartPulse, tone: 'mint' },
   { name: 'Personal Care', description: 'Make time for feeling your best.', Icon: Paintbrush, tone: 'blue' },

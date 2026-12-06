@@ -13,7 +13,7 @@ import {
 gsap.registerPlugin(ScrollTrigger);
 
 const statuses = ['Requested', 'Accepted', 'On the way', 'In Progress', 'Completed', 'Cancelled'];
-const statusColors = ['#d6a64b', '#4f9d83', '#5b83bc', '#8870ba', '#32876d', '#a2aaa7'];
+const statusColors = ['#d6a64b', '#4f9d83', '#5b83bc', '#3e855b', '#32876d', '#a2aaa7'];
 
 const roleCopy = {
   admin: {
@@ -136,7 +136,7 @@ function RoleDashboard({ user }) {
     if (user.role === 'admin') {
       return [
         { label: 'Total users', value: data?.users ?? 0, Icon: Users, tone: 'mint', note: 'Across the platform' },
-        { label: 'Service providers', value: data?.providers ?? 0, Icon: ShieldCheck, tone: 'lilac', note: 'Registered profiles' },
+        { label: 'Service providers', value: data?.providers ?? 0, Icon: ShieldCheck, tone: 'forest', note: 'Registered profiles' },
         { label: 'Total bookings', value: data?.bookings ?? 0, Icon: CalendarCheck, tone: 'amber', note: 'All service requests' },
         { label: 'Simulated revenue', value: `PKR ${(data?.simulatedRevenue ?? 0).toLocaleString()}`, Icon: CircleDollarSign, tone: 'blue', note: 'Successful demo payments' },
       ];
@@ -147,12 +147,12 @@ function RoleDashboard({ user }) {
     return user.role === 'provider'
       ? [
           { label: 'Assigned jobs', value: bookings.length, Icon: BriefcaseBusiness, tone: 'mint', note: 'Jobs in your workspace' },
-          { label: 'In progress', value: activeCount, Icon: ClipboardList, tone: 'lilac', note: 'Active service journeys' },
+          { label: 'In progress', value: activeCount, Icon: ClipboardList, tone: 'forest', note: 'Active service journeys' },
           { label: 'Completed', value: completedCount, Icon: Check, tone: 'amber', note: 'Jobs successfully finished' },
         ]
       : [
           { label: 'My bookings', value: bookings.length, Icon: CalendarCheck, tone: 'mint', note: 'All your service requests' },
-          { label: 'Upcoming', value: activeCount, Icon: CalendarClock, tone: 'lilac', note: 'Still in the service journey' },
+          { label: 'Upcoming', value: activeCount, Icon: CalendarClock, tone: 'forest', note: 'Still in the service journey' },
           { label: 'Completed', value: completedCount, Icon: Check, tone: 'amber', note: 'Services completed' },
           { label: 'Awaiting confirmation', value: requestedCount, Icon: Clock3, tone: 'blue', note: 'Requested by you' },
         ];

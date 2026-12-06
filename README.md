@@ -19,7 +19,7 @@ A MERN + Socket.IO services marketplace starter implementing the core Sahulat wo
 The local API allows the Vite origins `http://localhost:5173` and `http://127.0.0.1:5173`. Set `CLIENT_URL` to the deployed frontend origin(s) in production.
 
 ## Deploy the backend to Vercel
-Deploy `server` as a separate Vercel project and set its **Root Directory** to `server`. Vercel uses `server/vercel.json` and the serverless function in `server/api/[...path].js`; the existing frontend project can remain unchanged.
+Deploy `server` as a separate Vercel project and set its **Root Directory** to `server`. Vercel uses `server/vercel.json` and serverless functions under `server/api/`; the explicit `/api/auth/login` function ensures the multi-segment login path is routed correctly. Redeploy the backend after API changes; the existing frontend project can remain unchanged.
 
 Add these environment variables to the backend Vercel project for **Production** (and Preview if needed):
 - `MONGODB_URI`: your MongoDB Atlas connection string; allow Vercel's network access in Atlas.
@@ -81,7 +81,7 @@ Demo accounts share password `DemoPass123!`:
 - Admin: `demo.admin@sahulat.local`
 
 The seed command is idempotent, creates sample bookings at different workflow stages, and refuses non-local MongoDB hosts or database names other than `sahulat_demo`. It does not modify existing demo accounts or bookings.
-The sign-in page offers quick-fill buttons in Vite development mode only. Customer and Provider use demo credentials; Admin credentials are read from the untracked `client/.env.development.local` file (`VITE_DEMO_ADMIN_EMAIL` and `VITE_DEMO_ADMIN_PASSWORD`). These credentials are exposed to the local browser for quick-fill; never use this for production accounts or deploy the values.
+The sign-in page offers Customer and Provider quick-fill buttons in both development and production, using public demo accounts. Anyone can access these accounts, so keep their data disposable and never reuse personal or privileged accounts. An optional Admin quick-fill button is available when `VITE_DEMO_ADMIN_EMAIL` and `VITE_DEMO_ADMIN_PASSWORD` are configured; Vite exposes these values in the frontend bundle, so do not configure real or privileged admin credentials.
 
 ## Environment variables
 Set `IMAGEKIT_PRIVATE_KEY` in `server/.env` using the private key from your ImageKit dashboard. Never expose or commit this key. Provider documents are uploaded as private ImageKit files.
