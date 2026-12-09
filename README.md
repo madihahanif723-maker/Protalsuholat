@@ -19,7 +19,7 @@ A MERN + Socket.IO services marketplace starter implementing the core Sahulat wo
 The local API allows the Vite origins `http://localhost:5173` and `http://127.0.0.1:5173`. Set `CLIENT_URL` to the deployed frontend origin(s) in production.
 
 ## Deploy the backend to Vercel
-Deploy `server` as a separate Vercel project and set its **Root Directory** to `server`. Vercel uses `server/vercel.json` and serverless functions under `server/api/`; per-resource catch-all functions route nested API requests through Express, while explicit auth functions ensure login, registration and admin-authentication paths resolve correctly. Redeploy the backend after API changes.
+Deploy `server` as a separate Vercel project with **Root Directory** `server` and **Framework Preset** `Other`. This project routes requests through the serverless functions in `server/api/` and `server/vercel.json`; do not select Vercel's Express preset, which auto-detects `src/app.js` and `src/server.js` as Express entrypoints instead of using this API-function setup. Per-resource catch-all functions route nested API requests through Express, while explicit auth functions ensure login, registration and admin-authentication paths resolve correctly. Leave the Build Command and Output Directory unset. Redeploy the backend after API changes.
 
 Add these environment variables to the backend Vercel project for **Production** (and Preview if needed):
 - `MONGODB_URI`: your MongoDB Atlas connection string; allow Vercel's network access in Atlas.
