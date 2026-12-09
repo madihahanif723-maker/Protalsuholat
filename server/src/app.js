@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 import { getAllowedOrigins } from './config/cors.js';
 import router from './routes/api.js';
+import taskManagementRouter from './routes/taskManagement.js';
 
 export function createApp() {
   const allowedOrigins = getAllowedOrigins();
@@ -21,6 +22,7 @@ export function createApp() {
     health: '/api/health',
   }));
   app.get('/api/health', (req, res) => res.json({ status: 'ok', app: 'Sahulat API' }));
+  app.use('/api', taskManagementRouter);
   app.use('/api', router);
   app.use((req, res) => res.status(404).json({ message: 'Route not found' }));
   app.use((error, req, res, next) => {

@@ -1,13 +1,15 @@
 import { createContext, useContext, useState } from 'react';
 import axios from 'axios';
+import { isLoopbackUrl } from './networkConfig';
 
 const AuthContext = createContext();
+const productionApiUrl = 'https://protalsuholat-l7nc.vercel.app/api';
+const configuredApiUrl = import.meta.env.VITE_API_URL;
+
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || (
-    import.meta.env.DEV
-      ? 'http://localhost:5000/api'
-      : 'https://protalsuholat-l7nc.vercel.app/api'
-  ),
+  baseURL: import.meta.env.PROD && isLoopbackUrl(configuredApiUrl)
+    ? productionApiUrl
+    : configuredApiUrl || (import.meta.env.DEV ? 'http://localhost:5000/api' : productionApiUrl),
 });
 
 api.interceptors.request.use((config) => {

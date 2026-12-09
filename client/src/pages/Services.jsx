@@ -113,6 +113,8 @@ export default function Services() {
                     ? <button className="btn btn-light" type="button" onClick={() => remove(service._id)} aria-label={`Deactivate ${service.title}`}><Trash2 size={15} /></button>
                     : user?.role === 'provider'
                       ? <span className="muted service-provider-note">Provider listing</span>
+                      : ['senior', 'staff'].includes(user?.role)
+                        ? <span className="muted service-provider-note">Service directory</span>
                       : <Link to={`/book/${service._id}`} className="btn btn-primary">Book now <ArrowRight size={15} /></Link>}
                 </div>
               </div>

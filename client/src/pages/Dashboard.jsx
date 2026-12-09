@@ -4,6 +4,9 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { api, useAuth } from '../context/AuthContext';
 import CustomerDashboard from './CustomerDashboard';
+import UserDashboard from './UserDashboard';
+import SeniorDashboard from './SeniorDashboard';
+import StaffDashboard from './StaffDashboard';
 import {
   ArrowUpRight, BriefcaseBusiness, CalendarCheck, CalendarClock,
   Check, CircleDollarSign, ClipboardList, Clock3, RefreshCw, ShieldCheck,
@@ -64,9 +67,11 @@ function LoadingCards() {
 
 export default function Dashboard() {
   const { user } = useAuth();
-  return user.role === 'customer'
-    ? <CustomerDashboard user={user} />
-    : <RoleDashboard user={user} />;
+  if (user.role === 'customer') return <CustomerDashboard user={user} />;
+  if (user.role === 'user') return <UserDashboard user={user} />;
+  if (user.role === 'senior') return <SeniorDashboard user={user} />;
+  if (user.role === 'staff') return <StaffDashboard user={user} />;
+  return <RoleDashboard user={user} />;
 }
 
 function RoleDashboard({ user }) {

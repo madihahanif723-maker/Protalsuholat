@@ -23,7 +23,7 @@ function runGuard(user, roles) {
 }
 
 test('each role can access routes reserved for that role', () => {
-  for (const role of ['customer', 'provider', 'admin']) {
+  for (const role of ['customer', 'provider', 'admin', 'senior', 'staff', 'user']) {
     assert.equal(runGuard({ role }, [role]).nextCalled, true);
   }
 });
@@ -33,6 +33,9 @@ test('roles cannot access routes reserved for another role', () => {
     customer: ['provider', 'admin'],
     provider: ['customer', 'admin'],
     admin: ['customer', 'provider'],
+    senior: ['admin', 'staff', 'user'],
+    staff: ['admin', 'senior', 'user'],
+    user: ['admin', 'senior', 'staff'],
   };
 
   for (const [role, deniedRoles] of Object.entries(roleMatrix)) {
@@ -43,6 +46,15 @@ test('roles cannot access routes reserved for another role', () => {
       assert.deepEqual(result.responseBody, { message: 'Access denied' });
     }
   }
+});
+
+test('senior management policies preserve Admin-only controls and staff task ownership', () => {
+  assert.equal(runGuard({ role: 'senior' }, ['admin', 'senior']).nextCalled, true);
+  assert.equal(runGuard({ role: 'staff' }, ['admin', 'senior']).statusCode, 403);
+  assert.equal(runGuard({ role: 'staff' }, ['staff']).nextCalled, true);
+  assert.equal(runGuard({ role: 'senior' }, ['staff']).statusCode, 403);
+  assert.equal(runGuard({ role: 'user' }, ['customer', 'user']).nextCalled, true);
+  assert.equal(runGuard({ role: 'user' }, ['customer']).statusCode, 403);
 });
 
 test('unauthenticated requests cannot pass a role guard', () => {

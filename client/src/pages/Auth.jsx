@@ -122,6 +122,7 @@ export default function Auth({ mode }) {
                   Account type
                   <select className="field mt-1" name="role" value={form.role} onChange={change}>
                     <option value="customer">Customer</option>
+                    <option value="user">User</option>
                     <option value="provider">Service provider</option>
                   </select>
                 </label>

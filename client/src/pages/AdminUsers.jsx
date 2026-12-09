@@ -4,7 +4,7 @@ import { api, useAuth } from '../context/AuthContext';
 
 const initialFilters = { search: '', role: '', status: '' };
 const emptyForm = { name: '', email: '', phone: '', role: 'customer' };
-const roles = ['customer', 'provider', 'admin'];
+const roles = ['customer', 'provider', 'user', 'staff', 'senior', 'admin'];
 
 export default function AdminUsers() {
   const { user: currentUser } = useAuth();

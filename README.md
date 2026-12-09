@@ -19,22 +19,23 @@ A MERN + Socket.IO services marketplace starter implementing the core Sahulat wo
 The local API allows the Vite origins `http://localhost:5173` and `http://127.0.0.1:5173`. Set `CLIENT_URL` to the deployed frontend origin(s) in production.
 
 ## Deploy the backend to Vercel
-Deploy `server` as a separate Vercel project and set its **Root Directory** to `server`. Vercel uses `server/vercel.json` and serverless functions under `server/api/`; the explicit `/api/auth/login` function ensures the multi-segment login path is routed correctly. Redeploy the backend after API changes; the existing frontend project can remain unchanged.
+Deploy `server` as a separate Vercel project and set its **Root Directory** to `server`. Vercel uses `server/vercel.json` and serverless functions under `server/api/`; per-resource catch-all functions route nested API requests through Express, while explicit auth functions ensure login, registration and admin-authentication paths resolve correctly. Redeploy the backend after API changes.
 
 Add these environment variables to the backend Vercel project for **Production** (and Preview if needed):
 - `MONGODB_URI`: your MongoDB Atlas connection string; allow Vercel's network access in Atlas.
 - `JWT_SECRET`: a long, private random value.
-- `CLIENT_URL`: `https://protalsuholat.vercel.app` (comma-separated if multiple frontend origins).
+- `CLIENT_URL`: `https://protalsuholat.vercel.app` (comma-separated if multiple frontend origins; do not include a path).
 - `ADMIN_INVITE_CODE`: a private code, if admin registration is used.
 - `IMAGEKIT_PRIVATE_KEY`: optional, required only for profile photo and provider document uploads. Keep the private key in the backend environment; never put it in the frontend.
 
-The frontend's production API fallback points to `https://protalsuholat-l7nc.vercel.app/api`. You can also set `VITE_API_URL` to that value in the frontend Vercel project, then redeploy the frontend. Check `https://protalsuholat-l7nc.vercel.app/api/health` for the API health response. Vercel Functions do not support persistent Socket.IO connections, so live push notifications require a separate Socket.IO host; regular API notifications remain available.
+Set `VITE_API_URL` in the frontend Vercel project to `https://protalsuholat-l7nc.vercel.app/api`, then redeploy the frontend. Production builds ignore loopback API and Socket.IO URLs, so local `.env` values cannot direct visitors to their own computer. Check `https://protalsuholat-l7nc.vercel.app/api/health` for the API health response. Vercel Functions do not support persistent Socket.IO connections, so live push notifications require a separate Socket.IO host; regular API notifications remain available.
 
 ## Create an admin
 Set a private `ADMIN_INVITE_CODE` and the single permitted `ADMIN_OWNER_EMAIL` in `server/.env`. Sign in as that owner and open `/admin/register` to claim admin access; the invite code and current password are required, and claiming admin changes the password and demotes all other admin accounts to customers. Choose a new password with at least 12 characters. The same page can create the owner account if it does not exist yet. Normal registration only creates customer/provider accounts. Admins get the dashboard overview, provider review, all bookings and service management.
 
 ## Core features
 - Customer/provider registration and login; bcrypt password hashing, signed JWT, role checks and record ownership checks.
+- Admin-managed `senior` and `staff` accounts with task assignment, staff updates and Senior review; self-registerable basic `user` accounts can submit and track their own service bookings. Existing `admin`, `provider` and `customer` access remains unchanged.
 - Admin user directory with profile edits, customer/provider/admin role changes and reversible account deactivation; self-demotion and last-admin removal are blocked.
 - Service catalogue and category browsing.
 - Provider application and verification status; admin verify/reject queue and verified-provider badge on customer bookings.
@@ -83,11 +84,14 @@ Demo accounts share password `DemoPass123!`:
 The seed command is idempotent, creates sample bookings at different workflow stages, and refuses non-local MongoDB hosts or database names other than `sahulat_demo`. It does not modify existing demo accounts or bookings.
 The sign-in page offers Customer and Provider quick-fill buttons in both development and production, using public demo accounts. Anyone can access these accounts, so keep their data disposable and never reuse personal or privileged accounts. An optional Admin quick-fill button is available when `VITE_DEMO_ADMIN_EMAIL` and `VITE_DEMO_ADMIN_PASSWORD` are configured; Vite exposes these values in the frontend bundle, so do not configure real or privileged admin credentials.
 
+Admins can assign `senior` and `staff` roles from User management after the account is registered. Seniors assign tasks to active Staff accounts and approve or return submitted work; Staff can see and update only their own assigned tasks. `user` is a basic self-registerable account with profile, service booking and own-request access, separate from the existing Customer marketplace features.
+
 ## Environment variables
 Set `IMAGEKIT_PRIVATE_KEY` in `server/.env` using the private key from your ImageKit dashboard. Never expose or commit this key. Provider documents are uploaded as private ImageKit files.
 
 ## API overview
 - `/api/auth`: register, login, current user, protected admin registration
+- `/api/management/*` and `/api/staff/*`: Senior/Admin staff reports and task assignment/review; Staff can only read and update tasks assigned to them.
 - `/api/services`: public list/details; admin create/update/delete
 - `/api/providers`: public verified-provider directory and ratings; protected provider application/profile and availability
 - `/api/admin/users`: admin-only user search, profile/role updates, deactivation and reactivation

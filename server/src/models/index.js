@@ -6,7 +6,7 @@ const userSchema = new Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   phone: { type: String, required: true },
   passwordHash: { type: String, required: true },
-  role: { type: String, enum: ['customer', 'provider', 'admin'], default: 'customer' },
+  role: { type: String, enum: ['customer', 'provider', 'admin', 'senior', 'staff', 'user'], default: 'customer' },
   avatarUrl: { type: String, default: '' },
   avatarFileId: { type: String, default: '' },
   tokenVersion: { type: Number, default: 0 },
@@ -188,6 +188,27 @@ const auditLogSchema = new Schema({
   details: Schema.Types.Mixed,
 }, { timestamps: true });
 
+const taskHistorySchema = new Schema({
+  status: { type: String, enum: ['assigned', 'in_progress', 'submitted', 'needs_revision', 'approved'], required: true },
+  changedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  note: { type: String, trim: true, maxlength: 1000, default: '' },
+}, { timestamps: true });
+
+const taskSchema = new Schema({
+  title: { type: String, required: true, trim: true, minlength: 4, maxlength: 120 },
+  description: { type: String, required: true, trim: true, minlength: 10, maxlength: 3000 },
+  assignedTo: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  assignedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  dueDate: { type: Date, default: null },
+  status: { type: String, enum: ['assigned', 'in_progress', 'submitted', 'needs_revision', 'approved'], default: 'assigned', index: true },
+  staffNote: { type: String, trim: true, maxlength: 1000, default: '' },
+  reviewNote: { type: String, trim: true, maxlength: 1000, default: '' },
+  reviewedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+  reviewedAt: { type: Date, default: null },
+  statusHistory: { type: [taskHistorySchema], default: [] },
+}, { timestamps: true });
+taskSchema.index({ assignedTo: 1, status: 1, createdAt: -1 });
+
 export const User = model('User', userSchema);
 export const ProviderProfile = model('ProviderProfile', providerProfileSchema);
 export const Service = model('Service', serviceSchema);
@@ -203,3 +224,4 @@ export const Subscription = model('Subscription', subscriptionSchema);
 export const Job = model('Job', jobSchema);
 export const Notification = model('Notification', notificationSchema);
 export const AuditLog = model('AuditLog', auditLogSchema);
+export const Task = model('Task', taskSchema);
