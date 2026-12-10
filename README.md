@@ -56,7 +56,7 @@ The root `vercel.json` configures the `client` and `server` folders as Vercel se
 - `CLIENT_URL`: the deployed frontend origin, such as `https://your-project.vercel.app`.
 - `IMAGEKIT_PRIVATE_KEY`: required for uploads because Vercel function storage is temporary.
 
-No `VITE_API_URL` is needed; production uses the same-origin `/api` path. Socket.IO's persistent connections are not supported by this serverless deployment, so live socket updates are disabled on Vercel; notifications remain available through the API. For live sockets, host the backend on a persistent Node.js service instead.
+For a combined single-domain deployment, no `VITE_API_URL` is needed; production uses the same-origin `/api` path. If the client and API are deployed as separate Vercel projects, set `VITE_API_URL` in the frontend project to the backend origin with `/api` appended, set `VITE_SERVER_URL` to the backend origin, and set the backend project's `CLIENT_URL` to the frontend origin. Redeploy both projects after changing these variables because Vite embeds `VITE_*` values at build time. Socket.IO's persistent connections are not supported by this serverless deployment, so live socket updates are disabled on Vercel; notifications remain available through the API. For live sockets, host the backend on a persistent Node.js service instead.
 
 ## Demo accounts
 The seed script creates synthetic demo users and services (the separate Sahulat Data Pack was not included with the uploaded task paper). All demo accounts use password `Sahulat@123`:
