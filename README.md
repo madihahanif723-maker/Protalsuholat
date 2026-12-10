@@ -50,7 +50,7 @@ Node.js 20+, MongoDB 7+ (local or Atlas).
 - Check `http://localhost:5000/api/health` after the server reports that it is listening.
 
 ### Deploy to Vercel
-The root `vercel.json` installs the client and server dependencies, builds the Vite client into `client/dist`, routes `/api/*` to the serverless Express function, and sends client-side routes to the Vite app. Import the repository into Vercel with the repository root as the project root and use the settings from `vercel.json` (do not replace the build or output-directory settings in the Vercel dashboard). Set these Project Environment Variables:
+The root `vercel.json` configures the `client` and `server` folders as Vercel services and routes `/api/*` to Express and other paths to the Vite app. Import the repository into Vercel with the repository root as the project root. Set these Project Environment Variables:
 - `MONGO_URI`: reachable MongoDB Atlas connection string; allow Vercel access in Atlas Network Access.
 - `JWT_SECRET`: a long, unique secret.
 - `CLIENT_URL`: the deployed frontend origin, such as `https://your-project.vercel.app`.
