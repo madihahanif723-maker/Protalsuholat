@@ -44,6 +44,20 @@ Node.js 20+, MongoDB 7+ (local or Atlas).
    ```
 5. Open `http://localhost:5173`. API runs at `http://localhost:5000`.
 
+### If the backend does not start
+- Start it from the repository root with `npm run dev --prefix server` (or start both apps with `npm run dev`).
+- Confirm `server/.env` exists and has a valid `MONGO_URI` and `JWT_SECRET`. The API waits for MongoDB before listening; a missing URI, invalid Atlas credentials, or blocked Atlas network access prevents startup.
+- Check `http://localhost:5000/api/health` after the server reports that it is listening.
+
+### Deploy to Vercel
+The root `vercel.json` builds the Vite client and routes `/api/*` to a serverless Express function. Import the repository into Vercel with the repository root as the project root, then set these Project Environment Variables:
+- `MONGO_URI`: reachable MongoDB Atlas connection string; allow Vercel access in Atlas Network Access.
+- `JWT_SECRET`: a long, unique secret.
+- `CLIENT_URL`: the deployed frontend origin, such as `https://your-project.vercel.app`.
+- `IMAGEKIT_PRIVATE_KEY`: required for uploads because Vercel function storage is temporary.
+
+No `VITE_API_URL` is needed; production uses the same-origin `/api` path. Socket.IO's persistent connections are not supported by this serverless deployment, so live socket updates are disabled on Vercel; notifications remain available through the API. For live sockets, host the backend on a persistent Node.js service instead.
+
 ## Demo accounts
 The seed script creates synthetic demo users and services (the separate Sahulat Data Pack was not included with the uploaded task paper). All demo accounts use password `Sahulat@123`:
 - Admin: `admin@sahulat.pk`
