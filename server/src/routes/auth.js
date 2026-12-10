@@ -26,7 +26,10 @@ router.post("/login",async(req,res)=>{
   if(!user||!await bcrypt.compare(password||"",user.password)) return res.status(401).json({message:"Invalid email or password"});
   if(user.isActive===false)return res.status(403).json({message:"This account has been deactivated"});
   res.json({token:makeToken(user.id),user:publicUser(user)});
- }catch(e){res.status(500).json({message:"Login failed"});}
+ }catch(e){
+  console.error("[auth] login failed", {name:e?.name,code:e?.code});
+  res.status(500).json({message:"Login failed. Check the API database and JWT configuration."});
+ }
 });
 router.get("/me",protect,(req,res)=>res.json({user:publicUser(req.user)}));
 router.patch("/me",protect,avatarUpload.single("avatar"),async(req,res,next)=>{

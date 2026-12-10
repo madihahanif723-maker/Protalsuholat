@@ -50,13 +50,18 @@ Node.js 20+, MongoDB 7+ (local or Atlas).
 - Check `http://localhost:5000/api/health` after the server reports that it is listening.
 
 ### Deploy to Vercel
-The root `vercel.json` configures the `client` and `server` folders as Vercel services and routes `/api/*` to Express and other paths to the Vite app. Import the repository into Vercel with the repository root as the project root. Vercel installs each service from its lockfile (`npm ci --include=dev` for the client and `npm ci` for the server); the client build command is `npm run build`.
-- `MONGO_URI`: reachable MongoDB Atlas connection string; allow Vercel access in Atlas Network Access.
-- `JWT_SECRET`: a long, unique secret.
-- `CLIENT_URL`: the deployed frontend origin, such as `https://your-project.vercel.app`.
-- `IMAGEKIT_PRIVATE_KEY`: required for uploads because Vercel function storage is temporary.
+Import the repository into Vercel with the **repository root (`.`)** as the project root. The root `vercel.json` builds the Vite client and deploys `api/[...path].js` as the API function on the **same domain**. Do not select `client` or `server` as the Vercel project's root directory.
 
-For a combined single-domain deployment, no `VITE_API_URL` is needed; production uses the same-origin `/api` path. If the client and API are deployed as separate Vercel projects, set `VITE_API_URL` in the frontend project to the backend origin with `/api` appended, set `VITE_SERVER_URL` to the backend origin, and set the backend project's `CLIENT_URL` to the frontend origin. Redeploy both projects after changing these variables because Vite embeds `VITE_*` values at build time. The client `vercel.json` rewrites browser-history routes such as `/register` to `index.html`. Socket.IO's persistent connections are not supported by this serverless deployment, so live socket updates are disabled on Vercel; notifications remain available through the API. For live sockets, host the backend on a persistent Node.js service instead.
+Add these server-side environment variables in Vercel under **Settings → Environment Variables** for Production (and Preview if you use preview deployments):
+- `MONGO_URI`: MongoDB Atlas connection string for the Sahulat database.
+- `JWT_SECRET`: a unique, long random secret; generate it in Vercel rather than copying a real credential into this repository.
+- `IMAGEKIT_PRIVATE_KEY`: required for profile/document uploads on Vercel because serverless filesystems are temporary.
+
+In MongoDB Atlas, allow connections from your Vercel deployment using the network-access option appropriate for your Atlas/Vercel plans. Confirm the Atlas database user and connection string are valid. Never put these secrets in a `VITE_*` variable or commit them.
+
+The client uses same-origin `/api` URLs in production. Remove any old `VITE_API_URL`, `VITE_SERVER_URL`, or `VITE_SOCKET_URL` overrides from the Vercel project, then redeploy so the built client and API use the same domain. Socket.IO's persistent connections are not supported by Vercel serverless functions; live sockets are disabled in production, while notifications remain available through the API.
+
+After deployment, visit `https://<your-domain>/api/health`. It must return JSON such as `{"status":"ok","service":"Sahulat API"}`—not the React app HTML. If it reports missing `MONGO_URI`/`JWT_SECRET`, set those variables and redeploy. If it reports a database connection failure, check the Atlas URI and Network Access settings. Then run `npm run seed` locally with `MONGO_URI` temporarily set to the intended demo database if you want the sample accounts. The demo Admin login is `admin@sahulat.pk` / `Sahulat@123`; do not use demo credentials for real accounts.
 
 ## Demo accounts
 The seed script creates synthetic demo users and services (the separate Sahulat Data Pack was not included with the uploaded task paper). All demo accounts use password `Sahulat@123`:
