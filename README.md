@@ -28,6 +28,10 @@ Add these environment variables to the backend Vercel project for **Production**
 - `ADMIN_INVITE_CODE`: a private code, if admin registration is used.
 - `IMAGEKIT_PRIVATE_KEY`: optional, required only for profile photo and provider document uploads. Keep the private key in the backend environment; never put it in the frontend.
 
+## Deploy the backend to Railway
+
+Railway can host the same backend as a persistent Node.js service. Set the service root directory to `server`, use `npm start` as the start command, and configure `MONGODB_URI`, `JWT_SECRET`, and `CLIENT_URL` in the Railway service variables. Railway supplies `PORT`; the server listens on it. After generating a Railway public domain, set the frontend Vercel variable `VITE_API_URL` to `https://<railway-domain>/api` and redeploy the frontend. To enable Socket.IO notifications, also set `VITE_SOCKET_URL` to `https://<railway-domain>`; Railway supports the persistent connections they require. Optional admin and upload variables are listed above.
+
 Set `VITE_API_URL` in the frontend Vercel project to `https://protalsuholat-l7nc.vercel.app/api`, then redeploy the frontend. Production builds ignore loopback API and Socket.IO URLs, so local `.env` values cannot direct visitors to their own computer. Check `https://protalsuholat-l7nc.vercel.app/api/health` for the API health response. Vercel Functions do not support persistent Socket.IO connections, so live push notifications require a separate Socket.IO host; regular API notifications remain available.
 
 ## Create an admin
