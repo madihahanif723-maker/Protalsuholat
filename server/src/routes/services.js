@@ -1,0 +1,10 @@
+import {Router} from "express";
+import Service from "../models/Service.js";
+import {protect,allow} from "../middleware/auth.js";
+import {writeAudit} from "../utils/audit.js";
+const router=Router();
+router.get("/",async(req,res)=>{const filter={active:true};if(req.query.category)filter.category=req.query.category;if(req.query.city)filter.$or=[{cities:{$exists:false}},{cities:{$size:0}},{cities:String(req.query.city)}];res.json(await Service.find(filter).sort({category:1,name:1}));});
+router.post("/",protect,allow("Admin"),async(req,res)=>{try{const item=await Service.create(req.body);await writeAudit(req,"service.created","Service",item.id,{name:item.name});res.status(201).json(item);}catch(e){if(e.code===11000)return res.status(409).json({message:"A service with that name already exists"});throw e;}});
+router.patch("/:id",protect,allow("Admin"),async(req,res)=>{const item=await Service.findByIdAndUpdate(req.params.id,req.body,{new:true,runValidators:true});if(!item)return res.status(404).json({message:"Service not found"});await writeAudit(req,"service.updated","Service",item.id,{name:item.name});res.json(item);});
+router.delete("/:id",protect,allow("Admin"),async(req,res)=>{const item=await Service.findByIdAndUpdate(req.params.id,{active:false},{new:true});if(!item)return res.status(404).json({message:"Service not found"});await writeAudit(req,"service.deactivated","Service",item.id,{name:item.name});res.json({message:"Service removed from marketplace",service:item});});
+export default router;

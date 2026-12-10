@@ -1,0 +1,18 @@
+{
+  "info": {"name":"Sahulat API","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+  "variable":[{"key":"baseUrl","value":"http://localhost:5000/api"},{"key":"token","value":""},{"key":"serviceId","value":""},{"key":"bookingId","value":""}],
+  "item":[
+    {"name":"Health","request":{"method":"GET","url":"{{baseUrl}}/health"}},
+    {"name":"Register customer","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"name\":\"Demo Customer\",\"email\":\"customer2@example.com\",\"password\":\"Sahulat@123\",\"role\":\"Customer\"}"},"url":"{{baseUrl}}/auth/register"}},
+    {"name":"Login","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"email\":\"customer@sahulat.pk\",\"password\":\"Sahulat@123\"}"},"url":"{{baseUrl}}/auth/login"}},
+    {"name":"Current user","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/auth/me"}},
+    {"name":"List services","request":{"method":"GET","url":"{{baseUrl}}/services"}},
+    {"name":"Create booking","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"serviceId\":\"{{serviceId}}\",\"area\":\"Gulshan-e-Iqbal\",\"address\":\"House 1, Karachi\",\"scheduledAt\":\"2027-01-01T10:00:00.000Z\"}"},"url":"{{baseUrl}}/bookings"}},
+    {"name":"My bookings","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/bookings"}},
+    {"name":"Wallet balance","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/wallet"}},
+    {"name":"Demo wallet top-up","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"amount\":1000}"},"url":"{{baseUrl}}/wallet/topup"}},
+    {"name":"Pay booking","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"bookingId\":\"{{bookingId}}\",\"idempotencyKey\":\"unique-demo-payment-key-001\"}"},"url":"{{baseUrl}}/payments"}},
+    {"name":"Notifications","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/notifications"}},
+    {"name":"Admin dashboard","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/admin/dashboard"}}
+  ]
+}
